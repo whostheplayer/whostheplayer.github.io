@@ -8,6 +8,7 @@
 <meta property="og:title" content="Who's the Player? · Daily darts guessing game">
 <meta property="og:description" content="One mystery darts player a day. 8 guesses. Can you get him?">
 <meta name="theme-color" content="#0e1311">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='31' fill='%230b0b0b'/%3E%3Ccircle cx='32' cy='32' r='26' fill='none' stroke='%23d42232' stroke-width='5' stroke-dasharray='5.1 5.1'/%3E%3Ccircle cx='32' cy='32' r='20' fill='%23e8dcc0'/%3E%3Ccircle cx='32' cy='32' r='14' fill='none' stroke='%231e9150' stroke-width='4' stroke-dasharray='4.4 4.4'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%231e9150'/%3E%3Ccircle cx='32' cy='32' r='2.5' fill='%23d42232'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&family=Barlow:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -50,7 +51,22 @@ h1 span{color:var(--red)}
 .c.y{background:var(--yel);border-color:#e2bf45;color:#1a1500}
 @keyframes flip{from{transform:rotateX(90deg);opacity:.2}to{transform:none;opacity:1}}
 @media (prefers-reduced-motion:reduce){.c{animation:none}}
-.empty{margin:18px 0;padding:16px;border:1px dashed var(--line);border-radius:12px;color:var(--mute);text-align:center}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:clamp(46px,11vw,58px);height:auto;flex:none;filter:drop-shadow(0 4px 10px #0008)}
+.tag{margin:2px 0 0;color:var(--mute);font-weight:700;font-size:14px;letter-spacing:.06em;text-transform:uppercase}
+.hero{display:grid;grid-template-columns:minmax(96px,130px) minmax(0,1fr);gap:16px;align-items:center;margin:0 0 12px;padding:16px;border-radius:16px;border:1px solid var(--line);background:radial-gradient(120% 120% at 0 0,#1f2c26,#121815 70%)}
+.hero[hidden]{display:none}
+.board{position:relative;aspect-ratio:1}
+.board svg{width:100%;height:100%;animation:spin 60s linear infinite}
+.board .q{position:absolute;inset:0;display:grid;place-items:center;font:900 clamp(60px,16vw,84px)/1 'Big Shoulders Display',sans-serif;color:var(--ink);text-shadow:0 3px 0 #000,0 0 18px #000c}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.board svg{animation:none}}
+.herotext p{margin:0;color:#d6cfbf}
+.herotext .kick{font:800 15px/1.2 Barlow,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#5ad18f}
+.herotext .mys{font:900 clamp(26px,6.5vw,34px)/1.05 'Big Shoulders Display',sans-serif;color:var(--ink);margin:4px 0 8px}
+.herotext b{color:var(--ink)}
+@media (max-width:380px){.hero{grid-template-columns:96px minmax(0,1fr);gap:12px;padding:12px}}
+.legend em{display:block;font-style:normal;font-size:18px;line-height:1.2;margin-bottom:2px}
 .done{margin:16px 0 0;padding:18px;border-radius:16px;background:var(--panel);border:1px solid var(--line);display:grid;gap:10px}
 .done h2{margin:0;font:900 34px/1 'Big Shoulders Display',sans-serif}
 .done h2.win{color:#5ad18f}.done h2.lose{color:#ff8a92}
@@ -86,7 +102,7 @@ footer a{color:var(--sisal)}
 <body>
 <div class="wrap">
   <header>
-    <h1>Who's the <span>Player?</span></h1>
+    <div class="brand"><svg class="logo" viewBox="-212 -212 424 424" aria-hidden="true" id="logo"></svg><div><h1>Who's the <span>Player?</span></h1><p class="tag">The daily darts player quiz</p></div></div>
     <div class="hbtns">
       <button class="ib" id="howBtn" aria-label="How to play">? <span>How to play</span></button>
       <button class="ib" id="statsBtn" aria-label="Your stats">Stats</button>
@@ -98,6 +114,14 @@ footer a{color:var(--sisal)}
     <button role="tab" id="tabPrac" aria-selected="false">Practice</button>
   </div>
 
+  <div class="hero" id="empty">
+    <div class="board"><svg viewBox="-212 -212 424 424" id="heroBoard" aria-hidden="true"></svg><span class="q" aria-hidden="true">?</span></div>
+    <div class="herotext">
+      <p class="kick">Today's mystery player</p>
+      <p class="mys">Who is he?</p>
+      <p>A PDC pro or a legend. You've got <b>8 darts</b> to find him.</p>
+    </div>
+  </div>
   <div class="status"><span id="label">Daily #1</span><span><b id="left">8</b> guesses left</span></div>
   <div class="pips" id="pips" aria-hidden="true"></div>
 
@@ -107,9 +131,8 @@ footer a{color:var(--sisal)}
     <ul class="sugg" id="sugg" role="listbox" hidden></ul>
   </div>
 
-  <div class="legend" aria-hidden="true"><span>Country</span><span>Age</span><span>Ranking</span><span>World titles</span><span>WC debut</span></div>
+  <div class="legend" aria-hidden="true"><span><em>🌍</em>Country</span><span><em>🎂</em>Age</span><span><em>📊</em>Ranking</span><span><em>🏆</em>World titles</span><span><em>🎯</em>WC debut</span></div>
   <div class="rows" id="rows" aria-live="polite"></div>
-  <p class="empty" id="empty">Start with any player. The clues tell you how close you are.</p>
   <div id="done"></div>
 
   <div class="sister"><span>Also from us: a daily darts checkout puzzle with a 20-second clock.</span><a href="https://karmoydarts.github.io/checkoutoftheday/">Play Checkout of the Day →</a></div>
@@ -367,6 +390,18 @@ $('statsBtn').onclick = () => {
   $('statsDlg').showModal();
 };
 $('statsOk').onclick = () => $('statsDlg').close();
+// The game's dartboard, drawn for the header and the hero.
+function boardSvg(simple) {
+  const O = [20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5], pt = (r, a) => { const t = a * Math.PI / 180; return (r * Math.sin(t)).toFixed(1) + ' ' + (-r * Math.cos(t)).toFixed(1); };
+  const arc = (r1, r2, a1, a2) => 'M' + pt(r2, a1) + 'A' + r2 + ' ' + r2 + ' 0 0 1 ' + pt(r2, a2) + 'L' + pt(r1, a2) + 'A' + r1 + ' ' + r1 + ' 0 0 0 ' + pt(r1, a1) + 'Z';
+  let s = '<circle r="210" fill="#0b0b0b"/><circle r="185" fill="#1a1a1a"/>';
+  O.forEach((n, i) => { const a1 = i * 18 - 9, a2 = i * 18 + 9, dk = i % 2 === 0, sc = dk ? '#151515' : '#e8dcc0', rc = dk ? '#d42232' : '#1e9150';
+    s += '<path d="' + arc(26, 88, a1, a2) + '" fill="' + sc + '"/><path d="' + arc(88, 118, a1, a2) + '" fill="' + rc + '"/><path d="' + arc(118, 150, a1, a2) + '" fill="' + sc + '"/><path d="' + arc(150, 183, a1, a2) + '" fill="' + rc + '"/>';
+    if (!simple) { const [x, y] = pt(198, i * 18).split(' '); s += '<text x="' + x + '" y="' + y + '" fill="#e8dcc0" font-size="20" font-weight="800" font-family="Barlow,sans-serif" text-anchor="middle" dominant-baseline="central">' + n + '</text>'; } });
+  return s + '<circle r="26" fill="#1e9150"/><circle r="11" fill="#d42232"/><g fill="none" stroke="#bbb" stroke-opacity=".45" stroke-width="1.2"><circle r="26"/><circle r="88"/><circle r="118"/><circle r="150"/><circle r="183"/></g>';
+}
+$('logo').innerHTML = boardSvg(true) + '<g transform="rotate(-35)"><path d="M0 0 L0 -150" stroke="#cfcfcf" stroke-width="16" stroke-linecap="round"/><path d="M0 -150 l-34 -60 h68 Z" fill="#d42232"/></g>';
+$('heroBoard').innerHTML = boardSvg(false) + '<circle r="120" fill="#0e1311" opacity=".55"/>';
 $('asof').textContent = 'Rankings as of ' + AS_OF + '. Ages update daily. Player data from public sources such as Wikipedia.';
 
 setMode(mode);
