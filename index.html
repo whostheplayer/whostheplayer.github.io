@@ -150,7 +150,7 @@ footer a{color:var(--sisal)}
   <footer>
     <span id="asof"></span>
     <span>World titles count PDC (and WDC) World Championships only. WC debut is the edition year of a player's first PDC World Championship.</span>
-    <span>An independent fan game, not affiliated with the PDC or any player. Your stats stay on your device. Contact: contact@checkoutoftheday.eu</span>
+    <span>An independent fan game, not affiliated with the PDC or any player. Your stats stay on your device; we only count anonymous plays (a random ID, no names or personal data). Contact: contact@checkoutoftheday.eu</span>
   </footer>
 </div>
 
@@ -272,6 +272,7 @@ const COUNTRY = {ENG:'England',NED:'Netherlands',WAL:'Wales',GER:'Germany',NIR:'
 const REGION = c => ['ENG','WAL','SCO','NIR','IRL'].includes(c) ? 'B' : ['AUS','CAN'].includes(c) ? 'W' : 'E';
 const P = RAW.trim().split('\n').map((l, id) => { const [name, c, birth, rank, titles, debut] = l.split('|'); return { id, name, c, birth, rank: rank ? +rank : null, titles: +titles, debut: +debut }; });
 const HINT_AT = [3, 5]; // hint 1 after 3 guesses, hint 2 after 5
+const SB_URL = 'https://cbdytgxynwmcidcewgzf.supabase.co', SB_KEY = 'sb_publishable_Pt-j-UQSnKqYW8MCCTZ23g_A8XUvver';
 const MAX = 8, KEY = 'wtp-v1', EPOCH = Date.UTC(2026, 11, 3);
 
 // ---------- dates and seeded order ----------
@@ -279,13 +280,18 @@ function today() { const d = new Date(); return new Date(Date.UTC(d.getFullYear(
 const DAY = Math.floor((today() - EPOCH) / 864e5) + 1;
 function age(birth, on) { const [y, m, d] = birth.split('-').map(Number); let a = on.getUTCFullYear() - y; if (on.getUTCMonth() + 1 < m || (on.getUTCMonth() + 1 === m && on.getUTCDate() < d)) a--; return a; }
 function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-const ORDER = (() => { const r = rng(180), a = P.map(p => p.id); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; })();
+const ORDER = (() => { const r = rng(180), a = P.map(p => p.id); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  // Players shown in our videos go to the back of the rotation, so nobody gets a free win.
+  const SHOWN = ['Gary Anderson']; SHOWN.forEach(n => { const id = P.findIndex(p => p.name === n); a.splice(a.indexOf(id), 1); a.push(id); });
+  return a; })();
 function dailyId(n) { const k = ((n - 1) % ORDER.length + ORDER.length) % ORDER.length; return ORDER[k]; }
 
 // ---------- storage ----------
 function load() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
-const S = load(); S.days = S.days || {}; S.stats = S.stats || { played: 0, won: 0, streak: 0, best: 0, last: 0, dist: [0,0,0,0,0,0,0,0] };
+const S = load(); S.days = S.days || {}; S.dev = S.dev || (crypto.randomUUID ? crypto.randomUUID() : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (c ^ Math.random() * 16 >> c / 4).toString(16)));
+// Anonymous counter: one 'open' and one 'finish' per device, day and mode. No names, no personal data.
+function track(kind, extra) { try { fetch(SB_URL + '/rest/v1/rpc/wtp_log', { method: 'POST', keepalive: true, headers: { apikey: SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ p_day: DAY, p_dev: S.dev, p_kind: kind, p_mode: mode }, extra || {})) }).catch(() => {}); } catch (e) {} } S.stats = S.stats || { played: 0, won: 0, streak: 0, best: 0, last: 0, dist: [0,0,0,0,0,0,0,0] };
 
 // ---------- state ----------
 let mode = location.hash === '#practice' ? 'prac' : 'daily';
@@ -355,6 +361,7 @@ $('hintBtn').onclick = () => { const used = game.hints || 0; if (over() || used 
 function guess(id) {
   if (over() || game.guesses.includes(id)) return;
   game.guesses.push(id);
+  if (over()) track('finish', { p_won: game.guesses.includes(game.secret), p_guesses: game.guesses.length, p_hints: game.hints || 0 });
   if (!game.prac) { if (over()) record(); save(); }
   $('q').value = ''; closeSugg(); render();
   if (!over()) $('q').focus();
@@ -402,7 +409,7 @@ document.addEventListener('pointerdown', e => { if (!e.target.closest('.ask')) c
 // ---------- tabs, dialogs ----------
 function setMode(m) { mode = m; $('tabDaily').setAttribute('aria-selected', m === 'daily'); $('tabPrac').setAttribute('aria-selected', m === 'prac'); history.replaceState(null, '', m === 'prac' ? '#practice' : location.pathname); game = null; newGame(); render(); }
 $('tabDaily').onclick = () => setMode('daily');
-$('tabPrac').onclick = () => setMode('prac');
+$('tabPrac').onclick = () => { setMode('prac'); track('open'); };
 $('howBtn').onclick = () => $('howDlg').showModal();
 $('howOk').onclick = () => { $('howDlg').close(); $('q').focus(); };
 $('statsBtn').onclick = () => {
@@ -427,6 +434,7 @@ $('heroBoard').innerHTML = boardSvg(false) + '<circle r="120" fill="#0e1311" opa
 $('asof').textContent = 'Rankings as of ' + AS_OF + '. Ages update daily. Player data from public sources such as Wikipedia.';
 
 setMode(mode);
+save(); track('open');
 if (!S.seen) { S.seen = 1; save(); $('howDlg').showModal(); }
 </script>
 </body>
