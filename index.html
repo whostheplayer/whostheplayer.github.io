@@ -66,6 +66,14 @@ h1 span{color:var(--red)}
 .herotext .mys{font:900 clamp(26px,6.5vw,34px)/1.05 'Big Shoulders Display',sans-serif;color:var(--ink);margin:4px 0 8px}
 .herotext b{color:var(--ink)}
 @media (max-width:380px){.hero{grid-template-columns:96px minmax(0,1fr);gap:12px;padding:12px}}
+.hintbar{display:flex;align-items:center;gap:10px;margin:0 0 10px;color:var(--mute);font-weight:600;font-size:14px}
+.hintbtn{min-height:40px;padding:0 14px;border-color:#6b5a1f;background:#2a2410}
+.hintbtn[hidden]{display:none}
+.hintbtn:disabled{opacity:.45;cursor:not-allowed}
+.hints{display:grid;gap:6px;margin:0 0 10px}
+.hints:empty{display:none}
+.hints div{padding:10px 14px;border-radius:12px;background:#2a2410;border:1px solid #6b5a1f;font-weight:600}
+.hints b{font:800 22px/1 'Big Shoulders Display',sans-serif;margin-left:6px}
 .legend em{display:block;font-style:normal;font-size:18px;line-height:1.2;margin-bottom:2px}
 .done{margin:16px 0 0;padding:18px;border-radius:16px;background:var(--panel);border:1px solid var(--line);display:grid;gap:10px}
 .done h2{margin:0;font:900 34px/1 'Big Shoulders Display',sans-serif}
@@ -124,6 +132,8 @@ footer a{color:var(--sisal)}
   </div>
   <div class="status"><span id="label">Daily #1</span><span><b id="left">8</b> guesses left</span></div>
   <div class="pips" id="pips" aria-hidden="true"></div>
+  <div class="hintbar"><button class="ib hintbtn" id="hintBtn">💡 Hint</button><span id="hintNote"></span></div>
+  <div class="hints" id="hints" aria-live="polite"></div>
 
   <div class="ask" id="ask">
     <label class="sr" for="q">Guess a darts player</label>
@@ -160,6 +170,7 @@ footer a{color:var(--sisal)}
         </ul>
       </li>
       <li>Legends have no current ranking, shown as <b>–</b>.</li>
+      <li>Stuck? Tap <b>💡 Hint</b> after 3 guesses for his country, and after 5 for his initials. Hints show in your shared result.</li>
       <li>Share your result without spoiling the answer, and try <b>Practice</b> for unlimited rounds.</li>
     </ol>
     <button class="big" id="howOk">Let's play</button>
@@ -260,6 +271,7 @@ Steve Beaton|ENG|1964-04-05||0|2002`;
 const COUNTRY = {ENG:'England',NED:'Netherlands',WAL:'Wales',GER:'Germany',NIR:'Northern Ireland',SCO:'Scotland',POL:'Poland',AUS:'Australia',IRL:'Ireland',BEL:'Belgium',CZE:'Czechia',SWE:'Sweden',LAT:'Latvia',AUT:'Austria',ESP:'Spain',CAN:'Canada'};
 const REGION = c => ['ENG','WAL','SCO','NIR','IRL'].includes(c) ? 'B' : ['AUS','CAN'].includes(c) ? 'W' : 'E';
 const P = RAW.trim().split('\n').map((l, id) => { const [name, c, birth, rank, titles, debut] = l.split('|'); return { id, name, c, birth, rank: rank ? +rank : null, titles: +titles, debut: +debut }; });
+const HINT_AT = [3, 5]; // hint 1 after 3 guesses, hint 2 after 5
 const MAX = 8, KEY = 'wtp-v1', EPOCH = Date.UTC(2026, 11, 3);
 
 // ---------- dates and seeded order ----------
@@ -282,6 +294,7 @@ function newGame() {
   if (mode === 'daily') { const g = S.days[DAY] || { secret: dailyId(DAY), guesses: [] }; S.days[DAY] = g; game = g; }
   else { const avoid = game && game.secret; let s; do { s = Math.floor(Math.random() * P.length); } while (s === avoid); game = { secret: s, guesses: [], prac: true }; }
 }
+function hintList(p) { const parts = p.name.split(' '); const sur = parts.slice(1).join(' '); return [{ k: 'Country', v: COUNTRY[p.c] }, { k: 'Initials', v: parts[0][0] + '. ' + sur.split(' ').map(w => /^(van|de|den|der)$/i.test(w) ? w : w[0] + '.').join(' ') }]; }
 const over = () => game.guesses.includes(game.secret) || game.guesses.length >= MAX;
 
 // ---------- clues ----------
@@ -314,6 +327,12 @@ function render() {
       cl.map((c, i) => '<div class="c ' + c.k + '" style="animation-delay:' + (ri === 0 ? i * 90 : 0) + 'ms" aria-label="' + ['Country', 'Age', 'Ranking', 'World titles', 'WC debut'][i] + ': ' + c.v + (c.a ? (c.a === '↑' ? ', answer is higher' : ', answer is lower') : '') + (c.k === 'g' ? ', correct' : c.k === 'y' ? ', close' : '') + '">' + c.v + (c.a || c.note ? '<i>' + (c.a ? c.a : '') + (c.note && !c.a ? esc(c.note) : '') + '</i>' : '') + '</div>').join('') + '</div></div>';
   }).join('');
   $('empty').hidden = game.guesses.length > 0;
+  const used = game.hints || 0, hl = hintList(s), fin0 = over();
+  $('hints').innerHTML = hl.slice(0, used).map(h => '<div>💡 ' + h.k + ':<b>' + esc(h.v) + '</b></div>').join('');
+  const nextAt = HINT_AT[used];
+  $('hintBtn').hidden = fin0 || used >= HINT_AT.length;
+  $('hintBtn').disabled = nextAt === undefined || game.guesses.length < nextAt;
+  $('hintNote').textContent = fin0 || used >= HINT_AT.length ? '' : game.guesses.length < nextAt ? 'Unlocks after ' + nextAt + ' guesses' : (used ? 'Second hint ready' : 'Stuck? A hint is ready');
   const fin = over();
   $('ask').hidden = fin;
   $('done').innerHTML = fin ? doneHtml(s, on) : '';
@@ -328,6 +347,9 @@ function doneHtml(s, on) {
     (game.prac ? '' : '<span class="next">New player at midnight. Practice is unlimited.</span>') + '</div>';
 }
 function esc(t) { return String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]); }
+
+// ---------- hints ----------
+$('hintBtn').onclick = () => { const used = game.hints || 0; if (over() || used >= HINT_AT.length || game.guesses.length < HINT_AT[used]) return; game.hints = used + 1; if (!game.prac) save(); render(); };
 
 // ---------- guessing ----------
 function guess(id) {
@@ -347,7 +369,7 @@ function record() {
 function share() {
   const on = today(), s = P[game.secret], won = game.guesses.includes(game.secret);
   const grid = game.guesses.map(id => clue(P[id], s, on).map(c => emoji(c.k)).join('')).join('\n');
-  const text = "Who's the Player? #" + DAY + ' ' + (won ? game.guesses.length : 'X') + '/' + MAX + '\n' + grid + '\n' + location.origin + location.pathname;
+  const text = "Who's the Player? #" + DAY + ' ' + (won ? game.guesses.length : 'X') + '/' + MAX + (game.hints ? ' 💡' + game.hints : '') + '\n' + grid + '\n' + location.origin + location.pathname;
   if (navigator.share) navigator.share({ text }).catch(() => {}); else navigator.clipboard.writeText(text).then(() => toast('Copied, paste it anywhere'));
 }
 function toast(t) { const el = $('toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => el.hidden = true, 2200); }
