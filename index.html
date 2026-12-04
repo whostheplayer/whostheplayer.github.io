@@ -7,6 +7,16 @@
 <meta name="description" content="Guess today's mystery darts player in 8 tries. Country, age, ranking, world titles and World Championship debut give you clues. Free, new player every day.">
 <meta property="og:title" content="Who's the Player? · Daily darts guessing game">
 <meta property="og:description" content="One mystery darts player a day. 8 guesses. Can you get him?">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://whostheplayer.github.io/">
+<meta property="og:image" content="https://whostheplayer.github.io/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Who's the Player? · Daily darts guessing game">
+<meta name="twitter:description" content="One mystery darts player a day. 8 guesses. Can you get him?">
+<meta name="twitter:image" content="https://whostheplayer.github.io/og.png">
+<meta name="apple-mobile-web-app-title" content="Who's the Player?">
 <meta name="theme-color" content="#0e1311">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='31' fill='%230b0b0b'/%3E%3Ccircle cx='32' cy='32' r='26' fill='none' stroke='%23d42232' stroke-width='5' stroke-dasharray='5.1 5.1'/%3E%3Ccircle cx='32' cy='32' r='20' fill='%23e8dcc0'/%3E%3Ccircle cx='32' cy='32' r='14' fill='none' stroke='%231e9150' stroke-width='4' stroke-dasharray='4.4 4.4'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%231e9150'/%3E%3Ccircle cx='32' cy='32' r='2.5' fill='%23d42232'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -86,6 +96,13 @@ h1 span{color:var(--red)}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--sisal);color:#111;font-weight:700;padding:10px 16px;border-radius:10px;box-shadow:0 10px 30px #000a;z-index:20}
 .toast[hidden]{display:none}
 .next{color:var(--mute);font-weight:600}
+.back{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.back>div{padding:12px 14px;border-radius:12px;background:#0f1513;border:1px solid var(--line);display:grid;gap:2px}
+.back b{font:900 30px/1 'Big Shoulders Display',sans-serif}
+.back span{font-size:13px;font-weight:700;color:var(--mute)}
+.cd{order:-1}
+.home{margin:0;padding:12px 14px;border-radius:12px;background:#14231b;border:1px solid #234a33;color:#d6cfbf;font-size:15px}
+.home b{color:var(--ink)}
 dialog{max-width:min(500px,calc(100vw - 24px));width:100%;padding:0;border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--ink);box-shadow:0 24px 60px #000c}
 dialog::backdrop{background:#000b}
 .dlg{padding:20px;display:grid;gap:12px}
@@ -350,8 +367,19 @@ function doneHtml(s, on) {
     '<div class="reveal">' + esc(s.name) + '</div>' +
     '<div class="facts"><span>' + COUNTRY[s.c] + '</span><span>Age ' + age(s.birth, on) + '</span><span>' + (s.rank ? 'World #' + s.rank : 'Legend') + '</span><span>' + s.titles + ' world title' + (s.titles === 1 ? '' : 's') + '</span><span>WC debut ' + s.debut + '</span></div>' +
     '<div class="btnrow">' + (game.prac ? '<button class="big" id="againBtn">Next player</button>' : '<button class="big" id="shareBtn">Share result</button>') + '</div>' +
-    (game.prac ? '' : '<span class="next">New player at midnight. Practice is unlimited.</span>') + '</div>';
+    (game.prac ? '' : comeBack()) + '</div>';
 }
+// After the daily round: the streak, a live countdown to the next player and how to keep the game one tap away.
+function comeBack() {
+  const st = S.stats, streak = st.last === DAY ? st.streak : 0;
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent), standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  return '<div class="back"><div class="streak"><b>' + (streak ? '🔥 ' + streak : '0') + '</b><span>day streak' + (streak ? '' : ', start a new one tomorrow') + '</span></div>' +
+    '<div class="cd"><span>Next player in</span><b id="cd">' + untilMidnight() + '</b></div></div>' +
+    (standalone ? '' : '<p class="home">📲 <b>Play daily in one tap:</b> ' + (ios ? 'tap Share, then <b>Add to Home Screen</b>.' : 'open the browser menu (⋮), then <b>Add to Home screen</b>.') + '</p>') +
+    '<span class="next">Practice is unlimited in the meantime.</span>';
+}
+function untilMidnight() { const n = new Date(), m = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1), d = Math.max(0, m - n); const h = Math.floor(d / 36e5), mi = Math.floor(d % 36e5 / 6e4); return h + 'h ' + String(mi).padStart(2, '0') + 'm'; }
+setInterval(() => { const el = document.getElementById('cd'); if (el) el.textContent = untilMidnight(); if (DAY !== Math.floor((today() - EPOCH) / 864e5) + 1) location.reload(); }, 30000);
 function esc(t) { return String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]); }
 
 // ---------- hints ----------
