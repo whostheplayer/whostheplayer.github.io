@@ -103,6 +103,15 @@ h1 span{color:var(--red)}
 .cd{order:-1}
 .home{margin:0;padding:12px 14px;border-radius:12px;background:#14231b;border:1px solid #234a33;color:#d6cfbf;font-size:15px}
 .home b{color:var(--ink)}
+.fb{display:grid;gap:10px;padding:14px;border-radius:12px;border:1px solid var(--line);background:#0f1513}
+.fb-btns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.fb-btns button{min-height:64px;border-radius:10px;border:1px solid var(--line);background:#161d1a;font-weight:700;font-size:13px;display:grid;place-items:center;gap:2px;padding:6px}
+.fb-btns button span{font-size:24px}
+.fb-btns button.on{border-color:var(--sisal);background:#26322c}
+.fb-more{display:grid;gap:8px}.fb-more[hidden]{display:none}
+.fb-more label{font-size:14px;color:var(--mute);font-weight:600}
+.fb-more textarea{width:100%;font:500 16px Barlow,sans-serif;color:var(--ink);background:#0a0d0c;border:1px solid #3c4842;border-radius:10px;padding:10px;resize:vertical}
+.fb-thanks{margin:0;color:#5ad18f;font-weight:700}
 dialog{max-width:min(500px,calc(100vw - 24px));width:100%;padding:0;border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--ink);box-shadow:0 24px 60px #000c}
 dialog::backdrop{background:#000b}
 .dlg{padding:20px;display:grid;gap:12px}
@@ -167,7 +176,7 @@ footer a{color:var(--sisal)}
   <footer>
     <span id="asof"></span>
     <span>World titles count PDC (and WDC) World Championships only. WC debut is the edition year of a player's first PDC World Championship.</span>
-    <span>An independent fan game, not affiliated with the PDC or any player. Your stats stay on your device; we only count anonymous plays (a random ID, no names or personal data). Contact: contact@checkoutoftheday.eu</span>
+    <span>An independent fan game, not affiliated with the PDC or any player. Your stats stay on your device; we only count anonymous plays and optional feedback (a random ID, no names or personal data; please don't write personal details in the feedback box). Contact: contact@checkoutoftheday.eu</span>
   </footer>
 </div>
 
@@ -367,7 +376,7 @@ function doneHtml(s, on) {
     '<div class="reveal">' + esc(s.name) + '</div>' +
     '<div class="facts"><span>' + COUNTRY[s.c] + '</span><span>Age ' + age(s.birth, on) + '</span><span>' + (s.rank ? 'World #' + s.rank : 'Legend') + '</span><span>' + s.titles + ' world title' + (s.titles === 1 ? '' : 's') + '</span><span>WC debut ' + s.debut + '</span></div>' +
     '<div class="btnrow">' + (game.prac ? '<button class="big" id="againBtn">Next player</button>' : '<button class="big" id="shareBtn">Share result</button>') + '</div>' +
-    (game.prac ? '' : comeBack()) + '</div>';
+    (game.prac ? '' : comeBack()) + feedbackHtml() + '</div>';
 }
 // After the daily round: the streak, a live countdown to the next player and how to keep the game one tap away.
 function comeBack() {
@@ -378,6 +387,20 @@ function comeBack() {
     (standalone ? '' : '<p class="home">📲 <b>Play daily in one tap:</b> ' + (ios ? 'tap Share, then <b>Add to Home Screen</b>.' : 'open the browser menu (⋮), then <b>Add to Home screen</b>.') + '</p>') +
     '<span class="next">Practice is unlimited in the meantime.</span>';
 }
+// A quick, anonymous 'do you like it?' after a round, asked at most once every 3 days.
+function feedbackHtml() {
+  S.fb = S.fb || {};
+  if (S.fb.done === DAY) return '<p class="fb-thanks">Thanks for the feedback! 🎯</p>';
+  if (S.fb.last && DAY - S.fb.last < 3) return '';
+  return '<div class="fb" id="fb"><b>Enjoying Who\'s the Player?</b><div class="fb-btns">' +
+    [[3, '😍', 'Love it'], [2, '🙂', "It's OK"], [1, '😕', 'Not for me']].map(([v, e, t]) => '<button type="button" data-r="' + v + '"><span>' + e + '</span>' + t + '</button>').join('') +
+    '</div><div class="fb-more" hidden><label for="fbTxt">What would make it better? (optional)</label><textarea id="fbTxt" maxlength="300" rows="2" placeholder="More players, easier hints, a leaderboard…"></textarea><button type="button" class="big alt" id="fbSend">Send</button></div></div>';
+}
+function sendFeedback(r, c) { try { fetch(SB_URL + '/rest/v1/rpc/wtp_feedback', { method: 'POST', keepalive: true, headers: { apikey: SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_day: DAY, p_dev: S.dev, p_rating: r, p_comment: c || null }) }).catch(() => {}); } catch (e) {} }
+document.addEventListener('click', e => {
+  const b = e.target.closest('#fb [data-r]'); if (b) { const r = +b.dataset.r; S.fb = S.fb || {}; S.fb.r = r; S.fb.last = DAY; save(); sendFeedback(r); document.querySelectorAll('#fb [data-r]').forEach(x => x.classList.toggle('on', x === b)); document.querySelector('#fb .fb-more').hidden = false; return; }
+  if (e.target.id === 'fbSend') { sendFeedback(S.fb.r, $('fbTxt').value.trim()); S.fb.done = DAY; save(); $('fb').outerHTML = '<p class="fb-thanks">Thanks for the feedback! 🎯</p>'; }
+});
 function untilMidnight() { const n = new Date(), m = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1), d = Math.max(0, m - n); const h = Math.floor(d / 36e5), mi = Math.floor(d % 36e5 / 6e4); return h + 'h ' + String(mi).padStart(2, '0') + 'm'; }
 setInterval(() => { const el = document.getElementById('cd'); if (el) el.textContent = untilMidnight(); if (DAY !== Math.floor((today() - EPOCH) / 864e5) + 1) location.reload(); }, 30000);
 function esc(t) { return String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]); }
@@ -405,6 +428,7 @@ function share() {
   const on = today(), s = P[game.secret], won = game.guesses.includes(game.secret);
   const grid = game.guesses.map(id => clue(P[id], s, on).map(c => emoji(c.k)).join('')).join('\n');
   const text = "Who's the Player? #" + DAY + ' ' + (won ? game.guesses.length : 'X') + '/' + MAX + (game.hints ? ' 💡' + game.hints : '') + '\n' + grid + '\n' + location.origin + location.pathname;
+  track('share');
   if (navigator.share) navigator.share({ text }).catch(() => {}); else navigator.clipboard.writeText(text).then(() => toast('Copied, paste it anywhere'));
 }
 function toast(t) { const el = $('toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => el.hidden = true, 2200); }
