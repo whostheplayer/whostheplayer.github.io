@@ -484,7 +484,7 @@ async function loadAbout(id) {
     if (!ABOUT[id]) {
       const r = await fetch('https://en.wikipedia.org/w/api.php?action=query&prop=revisions&rvprop=content&rvslots=main&format=json&formatversion=2&redirects=1&origin=*&titles=' + encodeURIComponent(title)).then(r => r.json());
       const w = r.query.pages[0].revisions[0].slots.main.content, f = k => wikiClean(wikiField(w, k));
-      ABOUT[id] = [['🎤', 'Nickname', f('nickname').replace(/^["“”']+|["“”']+$/g, '')], ['🎵', 'Walk-on', f('music').split(' / ')[0].replace(/[“”]/g, '"')], ['📍', 'From', f('hometown') || f('birth_place')], ['🏆', 'Best at the Worlds', f('world_championship').split(' / ')[0]], ['🎯', 'Darts', f('darts')]].filter(x => x[2] && x[2].length < 140);
+      ABOUT[id] = [['🎤', 'Nickname', f('nickname').split(/\s*\/\s*|,\s*/)[0].replace(/["“”]/g, '').trim()], ['🎵', 'Walk-on', f('music').split(' / ')[0].replace(/[“”]/g, '"').replace(/\s*(?:\(|with |preceded |followed |mixed |and intro).*$/i, '')], ['📍', 'From', f('hometown') || f('birth_place')], ['🏆', 'Best at the Worlds', f('world_championship').split(' / ')[0].replace(/^(Winner \(\d+\)):.*\d{4}(?:,.*){4,}$/, '$1')], ['🎯', 'Darts', f('darts')]].filter(x => x[2] && x[2].length < 140);
     }
     if (!document.getElementById('about') || +document.getElementById('about').dataset.id !== id) return;
     document.getElementById('about').innerHTML = '<b class="about-h">More about ' + esc(p.name.split(' ')[0]) + '</b>' + ABOUT[id].map(x => '<div class="about-r"><span>' + x[0] + '</span><span><small>' + x[1] + '</small>' + esc(x[2]) + '</span></div>').join('') + '<a class="about-src" href="' + link + '" target="_blank" rel="noopener">Read more on Wikipedia →</a>';
