@@ -103,6 +103,13 @@ h1 span{color:var(--red)}
 .cd{order:-1}
 .home{margin:0;padding:12px 14px;border-radius:12px;background:#14231b;border:1px solid #234a33;color:#d6cfbf;font-size:15px}
 .home b{color:var(--ink)}
+.about{display:grid;gap:8px;padding:14px;border-radius:12px;background:#0f1513;border:1px solid var(--line)}
+.about-load{color:var(--mute);font-weight:600;font-size:14px}
+.about-h{font:900 22px/1 'Big Shoulders Display',sans-serif;letter-spacing:.02em}
+.about-r{display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px;align-items:start;font-weight:600;color:#e6dfcf}
+.about-r>span:first-child{font-size:18px;line-height:1.3}
+.about-r small{display:block;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.about-src{color:var(--sisal);font-weight:700;font-size:14px}
 .ally{margin:0;padding:12px 14px;border-radius:12px;background:#2a1418;border:1px solid #6b2a33;color:#e9d7d2;font-weight:600}.ally b{color:var(--ink)}
 .fb{display:grid;gap:10px;padding:14px;border-radius:12px;border:1px solid var(--line);background:#0f1513}
 .fb-btns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
@@ -177,7 +184,7 @@ footer a{color:var(--sisal)}
   <footer>
     <span id="asof"></span>
     <span>World titles count PDC (and WDC) World Championships only. WC debut is the edition year of a player's first PDC World Championship.</span>
-    <span>An independent fan game, not affiliated with the PDC or any player. Your stats stay on your device; we only count anonymous plays and optional feedback (a random ID, no names or personal data; please don't write personal details in the feedback box). Contact: contact@checkoutoftheday.eu</span>
+    <span>An independent fan game, not affiliated with the PDC or any player. Your stats stay on your device; player facts after a round load from Wikipedia; we only count anonymous plays and optional feedback (a random ID, no names or personal data; please don't write personal details in the feedback box). Contact: contact@checkoutoftheday.eu</span>
   </footer>
 </div>
 
@@ -453,17 +460,37 @@ function render() {
   const fin = over();
   $('ask').hidden = fin;
   $('done').innerHTML = fin ? doneHtml(s, on) : '';
-  if (fin) { $('shareBtn') && ($('shareBtn').onclick = share); $('againBtn') && ($('againBtn').onclick = () => { newGame(); render(); $('q').focus(); }); }
+  if (fin) { loadAbout(game.secret); $('shareBtn') && ($('shareBtn').onclick = share); $('againBtn') && ($('againBtn').onclick = () => { newGame(); render(); $('q').focus(); }); }
 }
 function doneHtml(s, on) {
   const won = game.guesses.includes(game.secret), n = game.guesses.length;
   return '<div class="done"><h2 class="' + (won ? 'win' : 'lose') + '">' + (won ? (n === 1 ? 'Bullseye! First dart.' : 'Game shot! ' + n + '/' + MAX) : 'Bust! It was…') + '</h2>' +
     '<div class="reveal">' + esc(s.name) + '</div>' +
     '<div class="facts"><span>' + COUNTRY[s.c] + '</span><span>Age ' + age(s.birth, on) + '</span><span>' + (s.rank ? 'World #' + s.rank : 'Legend') + '</span><span>' + s.titles + ' world title' + (s.titles === 1 ? '' : 's') + '</span><span>WC debut ' + s.debut + '</span></div>' +
+    '<div class="about" id="about" data-id="' + s.id + '"><span class="about-load">Loading more about him…</span></div>' +
     (!game.prac && dailyPick(DAY).vs ? '<p class="ally">🏟️ <b>In action at Ally Pally today:</b> v ' + esc(dailyPick(DAY).vs) + ' · ' + dailyPick(DAY).at + ' GMT session</p>' : '') +
     '<div class="btnrow">' + (game.prac ? '<button class="big" id="againBtn">Next player</button>' : '<button class="big" id="shareBtn">Share result</button>') + '</div>' +
     (game.prac ? '' : comeBack()) + feedbackHtml() + '</div>';
 }
+// More about the player after the round: nickname, walk-on, hometown, best World Championship and darts, from his Wikipedia infobox.
+const WIKI_TITLE = { 'Ross Smith': 'Ross Smith (darts player)', 'Ryan Searle': 'Ryan Searle (darts player)', 'Gary Anderson': 'Gary Anderson (darts player)', "William O'Connor": "William O'Connor (darts player)", 'Joe Cullen': 'Joe Cullen (darts player)', 'Peter Wright': 'Peter Wright (darts player)', 'Michael Smith': 'Michael Smith (darts player)', 'Justin Hood': 'Justin Hood (darts player)', 'Ricky Evans': 'Ricky Evans (darts player)', 'Scott Williams': 'Scott Williams (darts player)', 'Ian White': 'Ian White (darts player)', 'Rob Owen': 'Robert Owen (darts player)', 'Phil Taylor': 'Phil Taylor (darts player)', 'Mervyn King': 'Mervyn King (darts player)', 'Andy Hamilton': 'Andy Hamilton (darts player)' };
+const ABOUT = {};
+function wikiField(w, k) { const i = w.search(/\{\{\s*Infobox darts player/i); if (i < 0) return ''; const m = w.slice(i, i + 9000).match(new RegExp('\\n\\s*\\|\\s*' + k + '\\s*=([^\\n]*)')); return m ? m[1] : ''; }
+function wikiClean(x) { return x.replace(/<ref[^>]*\/>/g, '').replace(/<ref[\s\S]*?<\/ref>/g, '').replace(/<ref[\s\S]*$/, '').replace(/\{\{(?:nowrap|nobr)\|([^{}]*)\}\}/gi, '$1').replace(/\{\{[^{}]*\}\}/g, '').replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, '$1').replace(/'''?/g, '').replace(/<br\s*\/?>/gi, ' / ').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim(); }
+async function loadAbout(id) {
+  const box = document.getElementById('about'); if (!box) return;
+  const p = P[id], title = WIKI_TITLE[p.name] || p.name, link = 'https://en.wikipedia.org/wiki/' + encodeURIComponent(title.replace(/ /g, '_'));
+  try {
+    if (!ABOUT[id]) {
+      const r = await fetch('https://en.wikipedia.org/w/api.php?action=query&prop=revisions&rvprop=content&rvslots=main&format=json&formatversion=2&redirects=1&origin=*&titles=' + encodeURIComponent(title)).then(r => r.json());
+      const w = r.query.pages[0].revisions[0].slots.main.content, f = k => wikiClean(wikiField(w, k));
+      ABOUT[id] = [['🎤', 'Nickname', f('nickname').replace(/^["“”']+|["“”']+$/g, '')], ['🎵', 'Walk-on', f('music').split(' / ')[0].replace(/[“”]/g, '"')], ['📍', 'From', f('hometown') || f('birth_place')], ['🏆', 'Best at the Worlds', f('world_championship').split(' / ')[0]], ['🎯', 'Darts', f('darts')]].filter(x => x[2] && x[2].length < 140);
+    }
+    if (!document.getElementById('about') || +document.getElementById('about').dataset.id !== id) return;
+    document.getElementById('about').innerHTML = '<b class="about-h">More about ' + esc(p.name.split(' ')[0]) + '</b>' + ABOUT[id].map(x => '<div class="about-r"><span>' + x[0] + '</span><span><small>' + x[1] + '</small>' + esc(x[2]) + '</span></div>').join('') + '<a class="about-src" href="' + link + '" target="_blank" rel="noopener">Read more on Wikipedia →</a>';
+  } catch (e) { box.innerHTML = '<a class="about-src" href="' + link + '" target="_blank" rel="noopener">Read about ' + esc(p.name) + ' on Wikipedia →</a>'; }
+}
+
 // After the daily round: the streak, a live countdown to the next player and how to keep the game one tap away.
 function comeBack() {
   const st = S.stats, streak = st.last === DAY ? st.streak : 0;
