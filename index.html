@@ -596,7 +596,14 @@ $('q').addEventListener('keydown', e => {
   else if (e.key === 'Enter' && hits.length) { guess(hits[sel].id); e.preventDefault(); }
   else if (e.key === 'Escape') closeSugg();
 });
-$('sugg').addEventListener('pointerdown', e => { const li = e.target.closest('li[data-id]'); if (li) { e.preventDefault(); guess(+li.dataset.id); } });
+// A suggestion is picked only by a real tap: press and release on the same name without moving.
+// Scrolling the list (finger moves, the list scrolls or the browser cancels the touch) picks nothing.
+let tapDown = null;
+$('sugg').addEventListener('pointerdown', e => { const li = e.target.closest('li[data-id]'); tapDown = li ? { id: +li.dataset.id, x: e.clientX, y: e.clientY } : null; if (li) e.preventDefault(); });
+$('sugg').addEventListener('pointermove', e => { if (tapDown && Math.hypot(e.clientX - tapDown.x, e.clientY - tapDown.y) > 10) tapDown = null; });
+['pointercancel', 'pointerleave'].forEach(ev => $('sugg').addEventListener(ev, () => { tapDown = null; }));
+$('sugg').addEventListener('scroll', () => { tapDown = null; }, { passive: true });
+$('sugg').addEventListener('pointerup', e => { const li = e.target.closest('li[data-id]'), d = tapDown; tapDown = null; if (d && li && +li.dataset.id === d.id && Math.hypot(e.clientX - d.x, e.clientY - d.y) <= 10) guess(d.id); });
 document.addEventListener('pointerdown', e => { if (!e.target.closest('.ask')) closeSugg(); });
 
 // ---------- tabs, dialogs ----------
